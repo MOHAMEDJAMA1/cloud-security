@@ -208,7 +208,6 @@ if 'backend' not in st.session_state:
 st_autorefresh(interval=30 * 1000, key="data_refresh")
 
 # --- Cached data ---
-@st.cache_data(ttl=120)
 def get_processed_data():
     return st.session_state.backend.process_latest_logs()
 
@@ -229,6 +228,15 @@ def get_analytics_cached():
 @st.cache_data(ttl=120)
 def get_audit_cached():
     return st.session_state.backend.get_audit_data()
+
+@st.cache_data(ttl=30)
+def get_total_logs_count():
+    if st.session_state.backend.db.client:
+        try:
+            return st.session_state.backend.db.client.table("logs").select("*", count="exact", head=True).execute().count or 0
+        except Exception:
+            pass
+    return len(st.session_state.backend.parser.parse_file(st.session_state.backend.log_path))
 
 @st.cache_data(ttl=300)
 def geolocate_ip(ip: str):
@@ -284,11 +292,11 @@ if page == "📊 Dashboard":
         st.warning("⚠️ No logs found. Please start the log simulator.")
     else:
         df_alerts = pd.DataFrame(data["alerts"]) if data["alerts"] else pd.DataFrame(get_alerts_cached())
-        logs = get_logs_cached(limit=1000)
+        logs = get_logs_cached(limit=5000)
         df_logs = pd.DataFrame(logs)
 
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("TOTAL LOGS", len(df_logs))
+        m1.metric("TOTAL LOGS", get_total_logs_count())
         m2.metric("CRITICAL ALERTS", len(df_alerts[df_alerts['severity'] == 'Critical']) if not df_alerts.empty else 0)
         m3.metric("WARNINGS", len(df_alerts[df_alerts['severity'] == 'Warning']) if not df_alerts.empty else 0)
         m4.metric("ACTIVE THREATS", len(df_alerts))

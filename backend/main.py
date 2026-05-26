@@ -34,10 +34,8 @@ class BackendService:
 
                 print(f"[INIT] Pre-loaded {len(self.processed_log_ids)} logs, {len(self.telegram.sent_alert_ids)} alerts.")
 
-            startup_flag = os.path.join(os.path.dirname(__file__), '.startup_sent')
-            if not os.path.exists(startup_flag):
-                self.telegram.send_startup_message()
-                open(startup_flag, 'w').write('1')
+            # Always send startup message when backend initializes
+            self.telegram.send_startup_message()
 
         except Exception as e:
             print(f"[INIT ERROR] {e}")

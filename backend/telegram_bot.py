@@ -10,29 +10,36 @@ class TelegramAlertBot:
     """
     def __init__(self):
         self.token = os.getenv("TELEGRAM_BOT_TOKEN")
-        self.chat_id = os.getenv("TELEGRAM_CHAT_ID")
+        raw_chat_ids = os.getenv("TELEGRAM_CHAT_ID", "")
+        self.chat_ids = [cid.strip() for cid in raw_chat_ids.split(",") if cid.strip()]
         self.base_url = f"https://api.telegram.org/bot{self.token}"
         self.sent_alert_ids = set()  # Avoid duplicate alerts
 
     def send_message(self, message: str):
         """
-        Sends a message to the configured Telegram chat.
+        Sends a message to all configured Telegram chats.
         """
-        if not self.token or not self.chat_id:
+        if not self.token or not self.chat_ids:
             print("[TELEGRAM] Bot not configured.")
             return False
-        try:
-            url = f"{self.base_url}/sendMessage"
-            payload = {
-                "chat_id": self.chat_id,
-                "text": message,
-                "parse_mode": "HTML"
-            }
-            response = requests.post(url, json=payload, timeout=5)
-            return response.status_code == 200
-        except Exception as e:
-            print(f"[TELEGRAM ERROR] {e}")
-            return False
+        
+        all_success = True
+        for chat_id in self.chat_ids:
+            try:
+                url = f"{self.base_url}/sendMessage"
+                payload = {
+                    "chat_id": chat_id,
+                    "text": message,
+                    "parse_mode": "HTML"
+                }
+                response = requests.post(url, json=payload, timeout=5)
+                if response.status_code != 200:
+                    all_success = False
+            except Exception as e:
+                print(f"[TELEGRAM ERROR] {e}")
+                all_success = False
+                
+        return all_success
 
     def send_alert(self, alert: dict):
         """
